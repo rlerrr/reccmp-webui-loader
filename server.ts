@@ -242,6 +242,7 @@ app.get('/api/targets', async (req, res) => {
 app.post('/api/report', async (req, res) => {
   const projectPath = String(req.body?.projectPath ?? '')
   const target = String(req.body?.target ?? '')
+  const includeHtml = Boolean(req.body?.includeHtml)
 
   if (!projectPath || !target) {
     res.status(400).json({ error: 'projectPath and target are required.' })
@@ -255,11 +256,17 @@ app.post('/api/report', async (req, res) => {
 
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'reccmp-webui-'))
   const htmlPath = path.join(tempDir, 'report.html')
+  const jsonPath = path.join(tempDir, 'report.json')
 
   try {
+    const args = ['--target', target, '--json', jsonPath]
+    if (includeHtml) {
+      args.push('--html', htmlPath)
+    }
+
     const result = await execFileAsync(
       'reccmp-reccmp',
-      ['--target', target, '--html', htmlPath],
+      args,
       {
         cwd: path.dirname(projectPath),
         maxBuffer: 20 * 1024 * 1024,
@@ -267,13 +274,16 @@ app.post('/api/report', async (req, res) => {
       },
     )
 
-    const html = await fs.readFile(htmlPath, 'utf8')
+    const jsonText = await fs.readFile(jsonPath, 'utf8')
+    const report = JSON.parse(jsonText) as unknown
+    const html = includeHtml ? await fs.readFile(htmlPath, 'utf8') : undefined
 
     res.json({
+      report,
       html,
       stdout: result.stdout,
       stderr: result.stderr,
-      command: `reccmp-reccmp --target ${target} --html ${htmlPath}`,
+      command: `reccmp-reccmp ${args.join(' ')}`,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'

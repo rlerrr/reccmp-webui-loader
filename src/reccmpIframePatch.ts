@@ -27,49 +27,22 @@ type ReccmpWindowLike = Window & {
   global_reccmp_report?: ReccmpReport
 }
 
-function extractReportFromHtml(html: string, win: ReccmpWindowLike): ReccmpReport | null {
-  const parser = new DOMParser()
-  const parsedDoc = parser.parseFromString(html, 'text/html')
-  const scriptNodes = Array.from(parsedDoc.querySelectorAll('script'))
-
-  const reportScript = scriptNodes.find((scriptNode) =>
-    /window\.global_reccmp_report\s*=/.test(scriptNode.textContent ?? ''),
-  )
-
-  const scriptText = reportScript?.textContent
-  if (!scriptText) {
+function coerceReport(input: unknown): ReccmpReport | null {
+  if (!input || typeof input !== 'object') {
     return null
   }
 
-  const previous = win.global_reccmp_report
-  const hadValue = typeof previous !== 'undefined'
-
-  try {
-    const patchScript = win.document.createElement('script')
-    patchScript.textContent = scriptText
-    win.document.head.appendChild(patchScript)
-    patchScript.remove()
-
-    if (!win.global_reccmp_report || !Array.isArray(win.global_reccmp_report.data)) {
-      return null
-    }
-
-    return win.global_reccmp_report
-  } catch {
+  const candidate = input as ReccmpReport
+  if (!Array.isArray(candidate.data)) {
     return null
-  } finally {
-    if (hadValue) {
-      win.global_reccmp_report = previous
-    } else {
-      // Keep the runtime window clean when there was no prior value.
-      delete win.global_reccmp_report
-    }
   }
+
+  return candidate
 }
 
 export function applyIncrementalReportUpdate(
   iframe: HTMLIFrameElement | null,
-  reportHtmlInput: string,
+  reportInput: unknown,
 ): boolean {
   const doc = iframe?.contentDocument
   const win = iframe?.contentWindow as ReccmpWindowLike | null
@@ -84,7 +57,7 @@ export function applyIncrementalReportUpdate(
     return false
   }
 
-  const parsedReport = extractReportFromHtml(reportHtmlInput, win)
+  const parsedReport = coerceReport(reportInput)
   if (!parsedReport || !Array.isArray(parsedReport.data)) {
     return false
   }

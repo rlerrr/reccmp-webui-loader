@@ -20,6 +20,7 @@ function App() {
   const [loadingTargets, setLoadingTargets] = useState(false)
   const [runningReport, setRunningReport] = useState(false)
   const [watchStatus, setWatchStatus] = useState('')
+  const [hasInitialHtmlLoaded, setHasInitialHtmlLoaded] = useState(false)
   const pendingWatchRerunRef = useRef(false)
   const runningReportRef = useRef(false)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
@@ -45,6 +46,7 @@ function App() {
     setError('')
     setStatus('Loading targets...')
     setReportHtml('')
+    setHasInitialHtmlLoaded(false)
     setCommandOutput('')
 
     try {
@@ -91,10 +93,12 @@ function App() {
         body: JSON.stringify({
           projectPath: projectPath.trim(),
           target: selectedTarget,
+          includeHtml: !hasInitialHtmlLoaded,
         }),
       })
 
       const payload = (await response.json()) as {
+        report?: unknown
         html?: string
         stdout?: string
         stderr?: string
@@ -106,28 +110,38 @@ function App() {
         throw new Error(payload.error ?? 'Unknown error while running report.')
       }
 
-      if (!applyIncrementalReportUpdate(iframeRef.current, payload.html ?? '')) {
-        setReportHtml(payload.html ?? '')
+      if (!applyIncrementalReportUpdate(iframeRef.current, payload.report)) {
+        if (payload.html) {
+          setReportHtml(payload.html)
+          setHasInitialHtmlLoaded(true)
+        } else {
+          throw new Error('Incremental update failed and no HTML payload was returned.')
+        }
+      } else if (!hasInitialHtmlLoaded && payload.html) {
+        setReportHtml(payload.html)
+        setHasInitialHtmlLoaded(true)
       }
       setCommandOutput(
         [payload.command, payload.stdout, payload.stderr].filter(Boolean).join('\n\n').trim(),
       )
+      const completedAt = new Date().toLocaleString()
       setStatus(
         trigger === 'watch'
-          ? `Auto-report completed for ${selectedTarget}.`
-          : `Report completed for ${selectedTarget}.`,
+          ? `Auto-report completed for ${selectedTarget} at ${completedAt}.`
+          : `Report completed for ${selectedTarget} at ${completedAt}.`,
       )
     } catch (runError) {
       const message = runError instanceof Error ? runError.message : 'Unknown error'
       setError(message)
       setStatus('')
       setReportHtml('')
+      setHasInitialHtmlLoaded(false)
       setCommandOutput('')
     } finally {
       runningReportRef.current = false
       setRunningReport(false)
     }
-  }, [projectPath, selectedTarget])
+  }, [projectPath, selectedTarget, hasInitialHtmlLoaded])
 
   useEffect(() => {
     if (!watchEnabled || !projectPath.trim() || !selectedTarget) {

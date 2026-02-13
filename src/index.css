@@ -1,0 +1,25 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  height: 100vh;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  line-height: 1.4;
+  color: #182331;
+  background: linear-gradient(180deg, #f5f8fc, #e8eef5);
+}
+
+#root {
+  min-height: 100vh;
+  height: 100vh;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-family: inherit;
+}

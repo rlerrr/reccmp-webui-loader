@@ -75,11 +75,27 @@ pre {
 
 .frameWrap {
   flex: 1;
+  position: relative;
   border: 1px solid #c9d1db;
   border-radius: 8px;
   overflow: hidden;
   min-height: 0;
   background: #fff;
+}
+
+.reloadIndicator {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #87a6ca;
+  background: rgba(232, 241, 252, 0.9);
+  color: #143c6a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 iframe {

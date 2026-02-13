@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
+import { applyIncrementalReportUpdate } from './reccmpIframePatch'
 
 const PROJECT_PATH_STORAGE_KEY = 'reccmp.projectPath'
 const WATCH_ENABLED_STORAGE_KEY = 'reccmp.watchEnabled'
@@ -21,6 +22,7 @@ function App() {
   const [watchStatus, setWatchStatus] = useState('')
   const pendingWatchRerunRef = useRef(false)
   const runningReportRef = useRef(false)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
 
   const canRunReport = useMemo(
     () => Boolean(projectPath.trim() && selectedTarget && !runningReport),
@@ -81,7 +83,6 @@ function App() {
         ? `Detected change. Running report for ${selectedTarget}...`
         : `Running report for ${selectedTarget}...`,
     )
-    setCommandOutput('')
 
     try {
       const response = await fetch('/api/report', {
@@ -105,7 +106,9 @@ function App() {
         throw new Error(payload.error ?? 'Unknown error while running report.')
       }
 
-      setReportHtml(payload.html ?? '')
+      if (!applyIncrementalReportUpdate(iframeRef.current, payload.html ?? '')) {
+        setReportHtml(payload.html ?? '')
+      }
       setCommandOutput(
         [payload.command, payload.stdout, payload.stderr].filter(Boolean).join('\n\n').trim(),
       )
@@ -282,7 +285,16 @@ function App() {
       )}
 
       <div className="frameWrap">
-        <iframe title="reccmp report" srcDoc={reportHtml || '<p>No report loaded yet.</p>'} />
+        {runningReport && (
+          <div className="reloadIndicator" aria-live="polite">
+            Refreshing report...
+          </div>
+        )}
+        <iframe
+          ref={iframeRef}
+          title="reccmp report"
+          srcDoc={reportHtml || '<p>No report loaded yet.</p>'}
+        />
       </div>
     </main>
   )

@@ -5,6 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  color: #f0f0f0;
 }
 
 .controls {
@@ -21,7 +22,7 @@ input[type='text'],
 select,
 button {
   font: inherit;
-  border: 1px solid #c9d1db;
+  border: 1px solid #a6a6a6;
   border-radius: 6px;
   padding: 0.5rem 0.75rem;
 }
@@ -29,34 +30,37 @@ button {
 input[type='text'],
 select {
   flex: 1;
+  background: #2f2f2f;
+  color: #f0f0f0;
 }
 
 button {
-  background: #204f87;
+  background: #2f6fb8;
   color: #fff;
-  border-color: #204f87;
+  border-color: #2f6fb8;
   cursor: pointer;
 }
 
 button:disabled {
-  background: #9ea8b5;
-  border-color: #9ea8b5;
+  background: #5f6771;
+  border-color: #5f6771;
+  color: #d7dbe0;
   cursor: default;
 }
 
 .status {
   margin: 0;
-  color: #19572f;
+  color: #8be7a2;
 }
 
 .error {
   margin: 0;
-  color: #912727;
+  color: #ff9a9a;
 }
 
 .watchStatus {
   margin: 0;
-  color: #204f87;
+  color: #9cc8ff;
 }
 
 .watchOption {
@@ -69,14 +73,15 @@ pre {
   margin: 0.5rem 0 0;
   padding: 0.75rem;
   border-radius: 6px;
-  background: #edf1f5;
+  background: #252525;
+  color: #f0f0f0;
   overflow-x: auto;
 }
 
 .frameWrap {
   flex: 1;
   position: relative;
-  border: 1px solid #c9d1db;
+  border: 1px solid #707070;
   border-radius: 8px;
   overflow: hidden;
   min-height: 0;
@@ -90,12 +95,16 @@ pre {
   z-index: 2;
   padding: 0.25rem 0.6rem;
   border-radius: 999px;
-  border: 1px solid #87a6ca;
-  background: rgba(232, 241, 252, 0.9);
-  color: #143c6a;
+  border: 1px solid #a9c7e9;
+  background: rgba(43, 71, 103, 0.88);
+  color: #e8f2ff;
   font-size: 0.85rem;
   font-weight: 600;
   pointer-events: none;
+}
+
+summary {
+  color: #f0f0f0;
 }
 
 iframe {

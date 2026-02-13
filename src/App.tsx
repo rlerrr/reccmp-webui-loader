@@ -293,7 +293,10 @@ function App() {
         <iframe
           ref={iframeRef}
           title="reccmp report"
-          srcDoc={reportHtml || '<p>No report loaded yet.</p>'}
+          srcDoc={
+            reportHtml ||
+            '<!doctype html><html><body style="margin:0;background:rgb(32,32,32);color:#f0f0f0;font-family:sans-serif;display:grid;place-items:center;height:100vh;"><p>No report loaded yet.</p></body></html>'
+          }
         />
       </div>
     </main>

@@ -9,8 +9,8 @@ body {
   height: 100vh;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   line-height: 1.4;
-  color: #182331;
-  background: linear-gradient(180deg, #f5f8fc, #e8eef5);
+  color: #f0f0f0;
+  background: rgb(32, 32, 32);
 }
 
 #root {

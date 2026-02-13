@@ -12,6 +12,7 @@ Small local web UI for running `reccmp-reccmp` reports from a `reccmp-project.ym
 - Loads the generated HTML report into the page.
 - Deletes the temporary HTML file immediately after reading it.
 - Remembers your last project file path in browser `localStorage`.
+- Optional `Watch` mode automatically reruns the report when the selected target binary changes.
 
 ## Architecture
 
@@ -26,6 +27,9 @@ API endpoints:
 - `POST /api/report`
   - Body: `{ "projectPath": "...", "target": "..." }`
   - Runs `reccmp-reccmp`, returns HTML + command output.
+- `WS /ws`
+  - Client sends `subscribe` with `projectPath` + `target`.
+  - Server reads `reccmp-build.yml` (next to the project file), resolves `targets.<target>.path` and `targets.<target>.pdb`, and emits `target-changed`.
 
 ## Prerequisites
 
@@ -40,8 +44,11 @@ API endpoints:
 3. Enter the absolute path to `reccmp-project.yml`.
 4. Click **Load targets**.
 5. Select a target.
-6. Click **Run report**.
-7. View the generated report in the iframe.
+6. Optionally enable **Watch target binary for changes**.
+7. Click **Run report**.
+8. If Watch is enabled, rebuilding/replacing the target DLL/EXE triggers an automatic rerun.
+   If a PDB is configured in `reccmp-build.yml`, PDB updates also trigger reruns.
+9. View the generated report in the iframe.
 
 ## Notes
 

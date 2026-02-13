@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 
 const PROJECT_PATH_STORAGE_KEY = 'reccmp.projectPath'
+const WATCH_ENABLED_STORAGE_KEY = 'reccmp.watchEnabled'
 
 function App() {
   const [projectPath, setProjectPath] = useState(() => localStorage.getItem(PROJECT_PATH_STORAGE_KEY) ?? '')
+  const [watchEnabled, setWatchEnabled] = useState(
+    () => localStorage.getItem(WATCH_ENABLED_STORAGE_KEY) === '1',
+  )
   const [targets, setTargets] = useState<string[]>([])
   const [selectedTarget, setSelectedTarget] = useState('')
   const [reportHtml, setReportHtml] = useState('')
@@ -14,6 +18,9 @@ function App() {
   const [commandOutput, setCommandOutput] = useState('')
   const [loadingTargets, setLoadingTargets] = useState(false)
   const [runningReport, setRunningReport] = useState(false)
+  const [watchStatus, setWatchStatus] = useState('')
+  const pendingWatchRerunRef = useRef(false)
+  const runningReportRef = useRef(false)
 
   const canRunReport = useMemo(
     () => Boolean(projectPath.trim() && selectedTarget && !runningReport),
@@ -23,6 +30,11 @@ function App() {
   function updateProjectPath(value: string) {
     setProjectPath(value)
     localStorage.setItem(PROJECT_PATH_STORAGE_KEY, value)
+  }
+
+  function updateWatchEnabled(checked: boolean) {
+    setWatchEnabled(checked)
+    localStorage.setItem(WATCH_ENABLED_STORAGE_KEY, checked ? '1' : '0')
   }
 
   async function loadTargets(event?: FormEvent<HTMLFormElement>) {
@@ -56,14 +68,19 @@ function App() {
     }
   }
 
-  async function runReport() {
-    if (!canRunReport) {
+  const runReport = useCallback(async (trigger: 'manual' | 'watch' = 'manual') => {
+    if (!projectPath.trim() || !selectedTarget || runningReportRef.current) {
       return
     }
 
+    runningReportRef.current = true
     setRunningReport(true)
     setError('')
-    setStatus(`Running report for ${selectedTarget}...`)
+    setStatus(
+      trigger === 'watch'
+        ? `Detected change. Running report for ${selectedTarget}...`
+        : `Running report for ${selectedTarget}...`,
+    )
     setCommandOutput('')
 
     try {
@@ -92,7 +109,11 @@ function App() {
       setCommandOutput(
         [payload.command, payload.stdout, payload.stderr].filter(Boolean).join('\n\n').trim(),
       )
-      setStatus(`Report completed for ${selectedTarget}.`)
+      setStatus(
+        trigger === 'watch'
+          ? `Auto-report completed for ${selectedTarget}.`
+          : `Report completed for ${selectedTarget}.`,
+      )
     } catch (runError) {
       const message = runError instanceof Error ? runError.message : 'Unknown error'
       setError(message)
@@ -100,49 +121,158 @@ function App() {
       setReportHtml('')
       setCommandOutput('')
     } finally {
+      runningReportRef.current = false
       setRunningReport(false)
     }
-  }
+  }, [projectPath, selectedTarget])
+
+  useEffect(() => {
+    if (!watchEnabled || !projectPath.trim() || !selectedTarget) {
+      setWatchStatus('')
+      return
+    }
+
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const socket = new WebSocket(`${wsProtocol}//${window.location.host}/ws`)
+
+    socket.addEventListener('open', () => {
+      socket.send(
+        JSON.stringify({
+          action: 'subscribe',
+          projectPath: projectPath.trim(),
+          target: selectedTarget,
+        }),
+      )
+    })
+
+    socket.addEventListener('message', (event) => {
+      let payload: {
+        type?: string
+        error?: string
+        target?: string
+        filePath?: string
+        filePaths?: string[]
+      }
+
+      try {
+        payload = JSON.parse(String(event.data)) as {
+          type?: string
+          error?: string
+          target?: string
+          filePath?: string
+          filePaths?: string[]
+        }
+      } catch {
+        setError('Received malformed websocket payload.')
+        return
+      }
+
+      if (payload.type === 'subscribed') {
+        const watched = payload.filePaths?.length
+          ? payload.filePaths.join(', ')
+          : payload.filePath ?? selectedTarget
+        setWatchStatus(`Watching ${watched}`)
+        return
+      }
+
+      if (payload.type === 'unsubscribed') {
+        setWatchStatus('')
+        return
+      }
+
+      if (payload.type === 'watch-error') {
+        setError(payload.error ?? 'Unknown watch error.')
+        setWatchStatus('')
+        return
+      }
+
+      if (payload.type === 'target-changed') {
+        if (runningReportRef.current) {
+          pendingWatchRerunRef.current = true
+          setStatus(`Detected change for ${payload.target ?? selectedTarget}. Waiting for current run...`)
+          return
+        }
+
+        void runReport('watch')
+      }
+    })
+
+    socket.addEventListener('error', () => {
+      setWatchStatus('Watch connection failed.')
+    })
+
+    socket.addEventListener('close', () => {
+      setWatchStatus('')
+    })
+
+    return () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ action: 'unsubscribe' }))
+      }
+      socket.close()
+    }
+  }, [watchEnabled, projectPath, selectedTarget, runReport])
+
+  useEffect(() => {
+    if (!runningReport && pendingWatchRerunRef.current) {
+      pendingWatchRerunRef.current = false
+      void runReport('watch')
+    }
+  }, [runningReport, runReport])
 
   return (
     <main className="app">
-      <form className="controls" onSubmit={loadTargets}>
-        <label htmlFor="projectPath">Project file</label>
-        <div className="row">
-          <input
-            id="projectPath"
-            type="text"
-            value={projectPath}
-            onChange={(event) => updateProjectPath(event.target.value)}
-            placeholder="C:\\path\\to\\reccmp-project.yml"
-          />
-          <button type="submit" disabled={loadingTargets || !projectPath.trim()}>
-            {loadingTargets ? 'Loading...' : 'Load targets'}
-          </button>
-        </div>
+      <details open>
+        <summary>Inputs</summary>
+        <form className="controls" onSubmit={loadTargets}>
+          <label htmlFor="projectPath">Project file</label>
+          <div className="row">
+            <input
+              id="projectPath"
+              type="text"
+              value={projectPath}
+              onChange={(event) => updateProjectPath(event.target.value)}
+              placeholder="C:\\path\\to\\reccmp-project.yml"
+            />
+            <button type="submit" disabled={loadingTargets || !projectPath.trim()}>
+              {loadingTargets ? 'Loading...' : 'Load targets'}
+            </button>
+          </div>
 
-        <label htmlFor="target">Target</label>
-        <div className="row">
-          <select
-            id="target"
-            value={selectedTarget}
-            onChange={(event) => setSelectedTarget(event.target.value)}
-            disabled={targets.length === 0}
-          >
-            {targets.map((target) => (
-              <option key={target} value={target}>
-                {target}
-              </option>
-            ))}
-          </select>
-          <button type="button" onClick={runReport} disabled={!canRunReport}>
-            {runningReport ? 'Running...' : 'Run report'}
-          </button>
-        </div>
-      </form>
+          <label htmlFor="target">Target</label>
+          <div className="row">
+            <select
+              id="target"
+              value={selectedTarget}
+              onChange={(event) => setSelectedTarget(event.target.value)}
+              disabled={targets.length === 0}
+            >
+              {targets.map((target) => (
+                <option key={target} value={target}>
+                  {target}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={() => void runReport('manual')} disabled={!canRunReport}>
+              {runningReport ? 'Running...' : 'Run report'}
+            </button>
+          </div>
+
+          <label className="watchOption">
+            <input
+              type="checkbox"
+              checked={watchEnabled}
+              onChange={(event) => updateWatchEnabled(event.target.checked)}
+              disabled={!projectPath.trim() || !selectedTarget}
+            />
+            Watch target binary for changes
+          </label>
+        </form>
+      </details>
 
       {status && <p className="status">{status}</p>}
       {error && <p className="error">{error}</p>}
+      {watchStatus && <p className="watchStatus">{watchStatus}</p>}
 
       {commandOutput && (
         <details>

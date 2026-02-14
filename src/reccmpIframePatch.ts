@@ -40,6 +40,10 @@ function coerceReport(input: unknown): ReccmpReport | null {
   return candidate
 }
 
+/** 
+ * Apply a JSON report to existing reccmp iframe without reloading.
+ * Makes several assumptions about reccmp's JavaScript that are likely fragile.
+ */
 export function applyIncrementalReportUpdate(
   iframe: HTMLIFrameElement | null,
   reportInput: unknown,

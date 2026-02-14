@@ -249,7 +249,7 @@ function App() {
               type="text"
               value={projectPath}
               onChange={(event) => updateProjectPath(event.target.value)}
-              placeholder="C:\\path\\to\\reccmp-project.yml"
+              placeholder="C:\path\to\reccmp-project.yml"
             />
             <button type="submit" disabled={loadingTargets || !projectPath.trim()}>
               {loadingTargets ? 'Loading...' : 'Load targets'}
